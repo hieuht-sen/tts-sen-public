@@ -7,41 +7,41 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#161615;--panel:#1f1f1d;--fg:#ecebe6;--mut:#a3a29b;--line:#34332f;--acc:#6b9bff;--ok:#4ade80;--bad:#f87171;--warn:#e6b84a;--c1:#6b9bff;--c2:#2dd4bf;--c3:#fb923c;--c4:#b69be0;--c5:#facc15;--sub:#262623}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
-h1{font-size:24px;margin:0 0 4px;letter-spacing:-.01em}h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:0}
-.note{color:var(--mut);font-size:12px;margin:4px 0;line-height:1.5}
+h1{font-size:23px;margin:0 0 4px;letter-spacing:-.01em}h2{font-size:17px;margin:0 0 10px}h3{font-size:14px;margin:0}
+.note{color:var(--mut);font-size:11px;margin:4px 0;line-height:1.5}
 .nav{position:sticky;top:0;z-index:20;background:var(--bg);padding:10px 0;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-bottom:16px}
-.nav a{padding:6px 14px;border:1px solid var(--line);border-radius:99px;color:var(--fg);text-decoration:none;font-size:13px;background:var(--panel)}
-.sec{margin-top:34px}.sec>h2{font-size:21px;padding-bottom:8px;border-bottom:2px solid var(--acc)}
+.nav a{padding:6px 14px;border:1px solid var(--line);border-radius:99px;color:var(--fg);text-decoration:none;font-size:12px;background:var(--panel)}
+.sec{margin-top:34px}.sec>h2{font-size:20px;padding-bottom:8px;border-bottom:2px solid var(--acc)}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:14px}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:3px}
-.tile .l{color:var(--mut);font-size:12px}.tile b{font-size:22px;font-variant-numeric:tabular-nums}.tile .s{color:var(--mut);font-size:11.5px}
-.d{font-size:12px;font-weight:600}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.tile .l{color:var(--mut);font-size:11px}.tile b{font-size:21px;font-variant-numeric:tabular-nums}.tile .s{color:var(--mut);font-size:10.5px}
+.d{font-size:11px;font-weight:600}.ok{color:var(--ok)}.bad{color:var(--bad)}
 .tile b.bad{color:var(--bad)}.tile b.ok{color:var(--ok)}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
-.seg button{font:inherit;font-size:12.5px;padding:5px 14px;border:0;background:transparent;color:var(--fg);cursor:pointer}
+.seg button{font:inherit;font-size:11.5px;padding:5px 14px;border:0;background:transparent;color:var(--fg);cursor:pointer}
 .seg button+button{border-left:1px solid var(--line)}.seg button.on{background:var(--acc);color:#fff}
 .hd{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
-.tgl{font:inherit;font-size:12px;margin-top:8px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer}.scroll{overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
-.dr{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}.dr input[type=date]{font:inherit;font-size:12.5px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg)}.dr button{font:inherit;font-size:12px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer}.dr button:disabled{opacity:.6;cursor:default}
-table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+.tgl{font:inherit;font-size:11px;margin-top:8px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer}.scroll{overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+.dr{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--mut)}.dr input[type=date]{font:inherit;font-size:11.5px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--fg)}.dr button{font:inherit;font-size:11px;padding:4px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer}.dr button:disabled{opacity:.6;cursor:default}
+table{border-collapse:collapse;width:100%;font-size:11.5px;font-variant-numeric:tabular-nums}
 th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th{position:sticky;top:0;background:var(--panel);color:var(--mut);font-weight:600;z-index:2}
 th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--panel);z-index:1}th:first-child{z-index:3}
 td.ind{padding-left:24px}tr.sub td{font-weight:700;background:var(--sub)}tr.sub td:first-child{background:var(--sub)}
 tr.sec td{font-weight:700;background:var(--sub);text-transform:none;border-top:1px solid var(--line)}tr.sec td:first-child{background:var(--sub)}
-td.chg{color:var(--mut);font-size:11px;padding-left:4px;border-right:1px solid var(--line)}td.shp{color:#7c5cbf}
+td.chg{color:var(--mut);font-size:10.5px;padding-left:4px;border-right:1px solid var(--line)}td.shp{color:#7c5cbf}
 td.ok{color:var(--ok)}td.bad{color:var(--bad)}td.roas-g{color:var(--ok);font-weight:600}td.roas-r{color:var(--bad);font-weight:600}td.roas-y{color:var(--warn);font-weight:600}
 .ch{position:relative;margin-top:6px}button,select,input,svg text{font-family:inherit}.ch svg{width:100%;height:auto;display:block}
-.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:4px}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-#tip{position:fixed;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:6px 10px;font-size:12px;opacity:0;z-index:99;white-space:nowrap}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--mut);margin-top:4px}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+#tip{position:fixed;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:6px 10px;font-size:11px;opacity:0;z-index:99;white-space:nowrap}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr));gap:12px}
-.pill{display:inline-block;font-size:11px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--acc);color:#fff;margin-left:8px;vertical-align:middle}
+.pill{display:inline-block;font-size:10.5px;font-weight:600;padding:2px 9px;border-radius:99px;background:var(--acc);color:#fff;margin-left:8px;vertical-align:middle}
 .apc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:4px}
-.apc .row{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--mut)}.apc .row b{color:var(--fg)}
-@media(max-width:640px){.wrap{padding:12px 16px 40px}h1{font-size:20px}}
-.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 4px;border-bottom:1px solid var(--line)}.tabs button{font:inherit;font-weight:600;font-size:14px;padding:9px 16px;border:1px solid transparent;border-bottom:0;border-radius:10px 10px 0 0;background:none;color:var(--mut);cursor:pointer;margin-bottom:-1px}.tabs button.on{color:var(--fg);background:var(--panel);border-color:var(--line)}.xtab iframe{width:100%;border:0;display:block;min-height:480px;background:transparent}.xtab .xmsg{padding:24px 0;color:var(--mut)}[hidden]{display:none!important}
-</style><style>html.lk body>*:not(#gate){display:none!important}#gate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#f7f7f5;color:#1c1c1a;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}@media (prefers-color-scheme:dark){#gate{background:#161615;color:#ecebe6}}#gate form{width:min(380px,calc(100% - 32px));background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:28px 24px}#gate h1{font-size:18px;margin:0 0 4px}#gate p{margin:0 0 16px;opacity:.7;font-size:13px}#gate input{width:100%;padding:10px 12px;border:1px solid rgba(127,127,127,.4);border-radius:8px;background:transparent;color:inherit;font:inherit}#gate button{margin-top:12px;width:100%;padding:10px;border:0;border-radius:8px;background:#2563eb;color:#fff;font:inherit;font-weight:600;cursor:pointer}#gate button:disabled{opacity:.6}#gate .e{color:#dc2626;font-size:12px;min-height:18px;margin-top:8px}</style></head><body><div id="gate"><form id="gf"><h1>SEN TTS | Báo cáo dự án</h1><p>Nội bộ Megaficus. Nhập mật khẩu để mở.</p><input type="password" id="gp" placeholder="Mật khẩu" autocomplete="current-password" autofocus><button id="gb" type="submit">Mở báo cáo</button><div class="e" id="ge"></div></form></div><div class="wrap">
+.apc .row{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--mut)}.apc .row b{color:var(--fg)}
+@media(max-width:640px){.wrap{padding:12px 16px 40px}h1{font-size:19px}}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 4px;border-bottom:1px solid var(--line)}.tabs button{font:inherit;font-weight:600;font-size:13px;padding:9px 16px;border:1px solid transparent;border-bottom:0;border-radius:10px 10px 0 0;background:none;color:var(--mut);cursor:pointer;margin-bottom:-1px}.tabs button.on{color:var(--fg);background:var(--panel);border-color:var(--line)}.xtab iframe{width:100%;border:0;display:block;min-height:480px;background:transparent}.xtab .xmsg{padding:24px 0;color:var(--mut)}[hidden]{display:none!important}
+</style><style>html.lk body>*:not(#gate){display:none!important}#gate{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#f7f7f5;color:#1c1c1a;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}@media (prefers-color-scheme:dark){#gate{background:#161615;color:#ecebe6}}#gate form{width:min(380px,calc(100% - 32px));background:rgba(127,127,127,.08);border:1px solid rgba(127,127,127,.3);border-radius:14px;padding:28px 24px}#gate h1{font-size:17px;margin:0 0 4px}#gate p{margin:0 0 16px;opacity:.7;font-size:12px}#gate input{width:100%;padding:10px 12px;border:1px solid rgba(127,127,127,.4);border-radius:8px;background:transparent;color:inherit;font:inherit}#gate button{margin-top:12px;width:100%;padding:10px;border:0;border-radius:8px;background:#2563eb;color:#fff;font:inherit;font-weight:600;cursor:pointer}#gate button:disabled{opacity:.6}#gate .e{color:#dc2626;font-size:11px;min-height:18px;margin-top:8px}</style></head><body><div id="gate"><form id="gf"><h1>SEN TTS | Báo cáo dự án</h1><p>Nội bộ Megaficus. Nhập mật khẩu để mở.</p><input type="password" id="gp" placeholder="Mật khẩu" autocomplete="current-password" autofocus><button id="gb" type="submit">Mở báo cáo</button><div class="e" id="ge"></div></form></div><div class="wrap">
 <h1><span id="h1t">SEN TTS | Báo cáo tháng 10/2026</span> <span class="pill" id="top-pill">Dữ liệu cập nhật định kỳ</span></h1>
 <p class="note" id="top-note"></p>
 <div class="tabs" id="tabs" role="tablist"><button data-t="ov" class="on">Overview</button><button data-t="br">Business Report</button><button data-t="ap">Ads Performance</button><button data-t="ca">Channel Analytics</button><button data-t="dm">Demographics</button></div>
@@ -65,8 +65,8 @@ td.ok{color:var(--ok)}td.bad{color:var(--bad)}td.roas-g{color:var(--ok);font-wei
 <div class="card"><div class="hd"><h3>Sản lượng bán (cột) và AOV (đường)</h3><div class="seg" data-k="c3"></div></div><p class="note">Orders và Item Orders (trục trái); AOV = GMV ÷ Item Orders (trục phải).</p><div class="ch" id="ch-b3"></div><div class="leg" id="lg-b3"></div></div>
 <div class="card"><div class="hd"><h3>TACOS &amp; ACOS</h3><div class="seg" data-k="c4"></div></div><p class="note">TACOS = Total Ads Spend ÷ Total GMV; ACOS = Total Ads Spend ÷ Ads GMV (GMV từ đơn GMV Max).</p><div class="ch" id="ch-b4"></div><div class="leg" id="lg-b4"></div></div>
 <div class="card"><div class="hd"><h3>Báo cáo theo tháng</h3></div>
-<h3 style="font-size:13px;margin:8px 0 0" id="h-mom">So sánh MoM (tháng 10 vs tháng 9)</h3><div class="scroll"><table id="t-mom"></table></div>
-<div class="hd" style="margin-top:14px"><h3 style="font-size:13px">Bảng theo kỳ</h3><div class="seg" data-k="bt"></div></div><div class="scroll"><table id="t-bt"></table></div>
+<h3 style="font-size:12px;margin:8px 0 0" id="h-mom">So sánh MoM (tháng 10 vs tháng 9)</h3><div class="scroll"><table id="t-mom"></table></div>
+<div class="hd" style="margin-top:14px"><h3 style="font-size:12px">Bảng theo kỳ</h3><div class="seg" data-k="bt"></div></div><div class="scroll"><table id="t-bt"></table></div>
 <p class="note" id="bt-note"></p></div>
 </section>
 
@@ -76,7 +76,7 @@ td.ok{color:var(--ok)}td.bad{color:var(--bad)}td.roas-g{color:var(--ok);font-wei
 <p class="note" id="ap-pnote" style="display:none"></p>
 <div class="tiles" id="ap-cards"></div>
 <div class="card"><div class="hd"><h3>Tiến trình Ads: Ads GMV, Total Ads Spend, Item Orders</h3><div class="seg" data-k="ap1"></div></div><div class="ch" id="ch-ap1"></div><div class="leg" id="lg-ap1"></div><div class="scroll"><table id="t-ap1"></table></div></div>
-<div class="card"><div class="hd"><h3>Total Ads Spend: GMV Max vs Ads Manager</h3><span class="note" style="font-size:11.5px">Luôn tính toàn bộ sản phẩm (Ads Manager không tách được theo sản phẩm)</span><div class="seg" data-k="ap4"></div></div><div class="ch" id="ch-ap4"></div><div class="leg" id="lg-ap4"></div></div>
+<div class="card"><div class="hd"><h3>Total Ads Spend: GMV Max vs Ads Manager</h3><span class="note" style="font-size:10.5px">Luôn tính toàn bộ sản phẩm (Ads Manager không tách được theo sản phẩm)</span><div class="seg" data-k="ap4"></div></div><div class="ch" id="ch-ap4"></div><div class="leg" id="lg-ap4"></div></div>
 <div class="card"><div class="hd"><h3>ROAS và CPA</h3><div class="seg" data-k="ap2"></div></div>
 <div class="two"><div><p class="note"><b>ROAS</b></p><div class="ch" id="ch-ap2"></div><div class="leg" id="lg-ap2"></div></div><div><p class="note"><b>CPA (GMV Max)</b></p><div class="ch" id="ch-ap3"></div></div></div>
 <div class="scroll"><table id="t-ap2"></table></div></div>
@@ -1460,7 +1460,7 @@ function init(){
  const apd=()=>st.prod==='all'?{cards:P.AP_CARDS,AP:P.AP}:P.APX[st.prod];
  const apCards=()=>{ const ac=$('ap-cards');ac.replaceChildren();apd().cards.forEach(c=>{const d=el('div','apc');d.appendChild(el('span','l',c.l));d.style.gap='4px';
   const v=el('b','',c.v);v.style.fontSize='22px';if(c.vc)v.className=c.vc;const dd=el('span','d '+c.dc,c.d);const h=el('div');h.append(v,document.createTextNode(' '),dd);d.appendChild(h);
-  d.appendChild(el('span','s',c.hint));d.lastChild.style.cssText='color:var(--mut);font-size:11.5px';
+  d.appendChild(el('span','s',c.hint));d.lastChild.style.cssText='color:var(--mut);font-size:10.5px';
   const r2=el('div','row');r2.append(el('span','',P.meta.noprev?'Kỳ trước: không đủ dữ liệu':'Kỳ trước '+P.meta.prng),el('b','',P.meta.noprev?'—':c.pv));d.appendChild(r2);ac.appendChild(d)});
 };
  apCards();

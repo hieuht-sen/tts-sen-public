@@ -46,7 +46,7 @@ td.ok{color:var(--ok)}td.bad{color:var(--bad)}td.roas-g{color:var(--ok);font-wei
 <p class="note" id="top-note"></p>
 <div class="tabs" id="tabs" role="tablist"><button data-t="ov" class="on">Overview</button><button data-t="br">Business Report</button><button data-t="ap">Ads Performance</button><button data-t="ca">Channel Analytics</button><button data-t="dm">Demographics</button></div>
 <div id="tab-ov">
-<div class="card" id="flt" style="margin-top:10px;padding:12px 16px"><div class="hd" style="margin:0"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>Khoảng thời gian</b></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div class="seg" id="f-pre"></div><form class="dr" id="f-custom">Tùy chọn: <input type="date" id="f-from" required> → <input type="date" id="f-to" required><button type="submit" id="f-go">Xem</button></form></div></div><p class="note" id="f-note" style="margin-bottom:0"></p></div>
+<div class="card" id="flt" style="margin-top:10px;padding:12px 16px"><div class="hd" style="margin:0"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><b>Khoảng thời gian</b></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div class="seg" id="f-pre"></div><form class="dr" id="f-custom">Tùy chọn: <input type="date" id="f-from" required> → <input type="date" id="f-to" required><button type="submit" id="f-go">Xem</button></form></div></div><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px"><b>Phạm vi Ads</b><div class="seg" id="f-scope"></div><span class="note" id="f-scope-note" style="margin:0"></span></div><p class="note" id="f-note" style="margin-bottom:0"></p></div>
 
 <section class="sec" id="s0" style="margin-top:20px"><h2 id="h-ov">Overview · Tổng quan cả tháng 10</h2>
 <p id="take" style="max-width:85ch"></p>
@@ -1377,7 +1377,7 @@ window.__insights = (function () {
 })();
 </script>
 <script>
-let P=null,PD=null,MONTHS=[],DI={};let curKey='';
+let P=null,PD=null,SCOPE='all',MONTHS=[],DI={};let curKey='';
 const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const GN={day:'Ngày',week:'Tuần',month:'Tháng'};
@@ -1480,12 +1480,12 @@ async function ungz(b64){const u=Uint8Array.from(atob(b64),c=>c.charCodeAt(0));c
 const dmyS=s=>s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
 let busy=0;
 async function showKey(key){const my=++busy;let p;
- try{p=await ungz(PD[key])}catch(e){if(my===busy)$('f-note').textContent='Không đọc được dữ liệu kỳ này ('+(e&&e.message?e.message:e)+').';return}
+ try{p=await ungz((SCOPE==='all'?PD:DI.PDS[SCOPE])[key])}catch(e){if(my===busy)$('f-note').textContent='Không đọc được dữ liệu kỳ này ('+(e&&e.message?e.message:e)+').';return}
  if(my!==busy)return;P=p;curKey=key;
  document.querySelectorAll('#f-pre button').forEach(x=>x.className=x.dataset.k===key?'on':'');
  $('f-note').textContent='Đang xem: '+P.meta.frm+' → '+P.meta.to+' ('+P.meta.ndays+' ngày). Dữ liệu có từ '+dmyS(DI.dataStart)+' đến '+dmyS(DI.dataEnd)+'; dùng các nút bên dưới để chọn tháng hoặc toàn kỳ; cả bảng, biểu đồ và thẻ đổi theo kỳ.';
  init();tgls()}
-function startApp(D){PD=D.PD;MONTHS=D.months;DI=D;const pre=$('f-pre');pre.replaceChildren();
+function startApp(D){PD=D.PD;MONTHS=D.months;DI=D;initScope();const pre=$('f-pre');pre.replaceChildren();
  [['Toàn kỳ','all']].concat(MONTHS.map(m=>[m.lab,m.k])).forEach(([n,k])=>{const x=el('button','',n);x.dataset.k=k;x.onclick=()=>showKey(k);pre.appendChild(x)});
  $('top-pill').textContent='Dữ liệu đến '+dmyS(D.dataEnd);
  $('f-from').min=DI.dataStart;$('f-from').max=DI.dataEnd;$('f-to').min=DI.dataStart;$('f-to').max=DI.dataEnd;
@@ -1495,10 +1495,14 @@ function startApp(D){PD=D.PD;MONTHS=D.months;DI=D;const pre=$('f-pre');pre.repla
 let XD=null,XP=null;const XF={};
 let ENGINE=null,PDL=null;
 async function ensureXD(){if(!XD){if(!XP)XP=ungz(DI.X);XD=await XP}return XD}
+function scopeCsv(t,cols){const sp=l=>{const f=[];let cur='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(ch==='"')q=!q;if(ch===','&&!q){f.push(cur);cur=''}else cur+=ch}f.push(cur);return f};const L=t.split('\n');const h=sp(L[0].replace(/\r$/,''));const ix=cols.map(c=>h.indexOf(c)).filter(i=>i>=0);for(let r=1;r<L.length;r++){if(!L[r])continue;const f=sp(L[r].replace(/\r$/,''));ix.forEach(i=>{if(i<f.length&&f[i]!=='')f[i]='0'});L[r]=f.join(',')}return L.join('\n')}
+const SCOPE_NOTE={all:'',max:'Chỉ tính chi phí và kết quả GMV Max (Ads Manager = 0). Net profit chỉ trừ chi phí GMV Max.',mgr:'Chỉ tính chi phí Ads Manager (không có đơn/GMV nên ROAS, ACOS, CPA = 0). Net profit chỉ trừ chi phí Ads Manager.'};
+function initScope(){const sc=$('f-scope');sc.replaceChildren();[['all','All'],['max','GMV Max'],['mgr','Ads Manager']].forEach(([k,l])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.dataset.k=k;b.className=k===SCOPE?'on':'';b.onclick=()=>setScope(k);sc.appendChild(b)})}
+async function setScope(k){if(k===SCOPE)return;SCOPE=k;document.querySelectorAll('#f-scope button').forEach(x=>x.className=x.dataset.k===k?'on':'');$('f-scope-note').textContent=SCOPE_NOTE[k];ENGINE=null;PDL=null;if(curKey.startsWith('custom:')){const ft=curKey.slice(7).split('_');await showCustom(ft[0],ft[1])}else await showKey(curKey||'all')}
 async function ensureEngine(){if(ENGINE)return ENGINE;const X=await ensureXD();
  const csv={};Object.values(X.maps.br).forEach(n=>{csv[n]=X.csv[n]});
- ENGINE=window.__custom.buildEngine(csv,X.consts);
- PDL=window.__custom.csvParse(X.csv.product_daily);
+ if(SCOPE!=='all'&&csv.ads_daily)csv.ads_daily=scopeCsv(csv.ads_daily,SCOPE==='max'?['ads_manager_spend']:['spend','orders','cpa','roi']);ENGINE=window.__custom.buildEngine(csv,X.consts);
+ PDL=window.__custom.csvParse(SCOPE==='mgr'?scopeCsv(X.csv.product_daily,['spend','orders','ads_gmv']):X.csv.product_daily);
  return ENGINE}
 async function showCustom(from,to){
  const go=$('f-go');go.disabled=true;const prevLabel=go.textContent;go.textContent='Đang tính…';

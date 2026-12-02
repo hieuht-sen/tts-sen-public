@@ -528,7 +528,7 @@ function buildPayload(E, FROM, TO, pdlCsv){
       rows.push({cls:opt.cls||'', cells});
     }
     const S=(l,f,opt)=>R(l,f,Object.assign({},opt,{cls:'sec'}));
-    S('Sản phẩm',x=>x.ordsa,{kind:'int'}); R('Sản lượng bán',x=>x.ordsa,{kind:'int',ind:1}); R('Đơn sample',x=>x.samples,{kind:'int',ind:1});
+    S('Sản phẩm',x=>(x.ordsa||0)+(x.samples||0),{kind:'int'}); R('Sản lượng bán',x=>x.ordsa,{kind:'int',ind:1}); R('Đơn sample',x=>x.samples,{kind:'int',ind:1});
     S('AOV',x=>0,{txt:x=>x.ordsa>0?usd2(Math.max(0,x.rvv)/x.ordsa):usd2(0)});
     S('CPA',x=>0,{txt:x=>x.ordsa>0?usd2((x.ads+x.adsm)/x.ordsa):usd2(0)});
     S('Doanh thu',x=>Math.max(0,x.rvv)); R('GMV không có co-funding',x=>x.gmvx,{ind:1}); R('TikTok co-funding',x=>x.gmvbase-x.gmvx,{ind:1});

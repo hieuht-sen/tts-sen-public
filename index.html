@@ -947,6 +947,7 @@ window.__pptx = (function () {
   function paginate(slides) {
     var out = [];
     slides.forEach(function (s) {
+      if (s.kind === 'analysis') { out.push(s); return; }
       if (!s.table || !s.table.rows || !s.table.rows.length) { out.push(s); return; }
       var top = s.kpis && s.kpis.length ? TOP + KPI_H + 0.15 : TOP;
       var hdr = s.table.heads ? s.table.heads.length : 1;
@@ -991,6 +992,21 @@ window.__pptx = (function () {
   }
 
   // deck = { file, slides: [{ kind?: 'cover'|'list', section, title, kpis?, charts?: [svg], table?: {heads, rows}, bullets?, note? }] }
+    function analysisSlide(p, sl, s) {
+    header(sl, s.section || '', s.title || '');
+    var y = TOP;
+    if (s.headline) { sl.addText(s.headline, { x: X0, y: y, w: FULL_W, h: 0.55, fontFace: FONT, fontSize: 13, bold: true, color: C.dark, valign: 'top', fit: 'shrink' }); y += 0.6; }
+    if (s.table && s.table.rows && s.table.rows.length) { tableBlock(p, sl, s.table, y, FULL_W); y += (s.table.rows.length + (s.table.heads ? s.table.heads.length : 1)) * 0.32 + 0.2; }
+    var cols = s.cols || [], gap = 0.15, w = (FULL_W - gap * (cols.length - 1)) / Math.max(cols.length, 1), h = BOTTOM - y, big = !(s.table && s.table.rows && s.table.rows.length);
+    cols.forEach(function (col, i) {
+      var x = X0 + i * (w + gap);
+      sl.addShape(p.ShapeType.rect, { x: x, y: y, w: w, h: h, fill: { color: C.panel }, line: { color: C.line } });
+      sl.addShape(p.ShapeType.rect, { x: x, y: y, w: w, h: 0.05, fill: { color: C.green }, line: { color: C.green } });
+      sl.addText(col.h, { x: x + 0.15, y: y + 0.1, w: w - 0.3, h: 0.32, fontFace: FONT, fontSize: 13, bold: true, color: C.green });
+      var items = col.items.map(function (t) { return { text: t, options: { bullet: { indent: 14 }, paraSpaceAfter: big ? 10 : 6 } }; });
+      sl.addText(items, { x: x + 0.15, y: y + 0.48, w: w - 0.3, h: h - 0.58, fontFace: FONT, fontSize: big ? 12 : 10.5, color: C.text, valign: 'top', fit: 'shrink' });
+    });
+  }
   async function build(deck) {
     await loadLib();
     var p = new window.PptxGenJS();
@@ -1002,6 +1018,7 @@ window.__pptx = (function () {
       n++;
       if (s.kind === 'cover') { coverSlide(p, s); continue; }
       var sl = p.addSlide();
+      if (s.kind === 'analysis') { analysisSlide(p, sl, s); footer(sl, n, s.note); continue; }
       if (s.kind === 'list') { listSlide(p, sl, s); footer(sl, n, s.note); continue; }
       header(sl, s.section || '', s.title || '');
       var hasPanel = !!(s.bullets && s.bullets.length);

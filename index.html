@@ -1214,10 +1214,10 @@ window.__analysis = (function () {
 
   function metrics(a, b) {
     var shop = ds('shop_gmv_daily') || [], ads = ds('ads_daily') || [];
-    var m = { G: 0, G0: 0, items: 0, orders: 0, pv: 0, gm: 0, am: 0, ao: 0, ag: 0 };
+    var m = { G: 0, G0: 0, items: 0, orders: 0, pv: 0, days: 0, pvDays: 0, gm: 0, am: 0, ao: 0, ag: 0 };
     shop.forEach(function (r) {
       if (!inR(r.date, a, b)) return;
-      m.G += n(r.gmv_with_cofunding); m.G0 += n(r.gmv); m.items += n(r.item_sold_cnt); m.orders += n(r.main_order_cnt); m.pv += n(r.product_page_view_cnt);
+      m.G += n(r.gmv_with_cofunding); m.G0 += n(r.gmv); m.items += n(r.item_sold_cnt); m.orders += n(r.main_order_cnt); m.pv += n(r.product_page_view_cnt); m.days++; if (r.product_page_view_cnt !== '') m.pvDays++;
     });
     ads.forEach(function (r) {
       if (!inR(r.date, a, b)) return;
@@ -1310,7 +1310,8 @@ window.__analysis = (function () {
       eff.push('Traffic to ' + d + ' (mục đích: ' + (purpose[d] || 'kéo traffic') + '): ' + Math.round(x.clk).toLocaleString('en-US') + ' click, CPC ' + (cpc[d] === null ? '—' : usd(cpc[d])) + '. Không có mục tiêu đơn nên không tính vào ROAS.');
     });
     if (c.roas !== null && p.roas !== null) eff.push('ROAS tổng ' + f2(p.roas) + ' → ' + f2(c.roas) + ' vì chi phí Traffic nằm ở mẫu số; riêng GMV Max ROAS ' + f2(p.roasMax) + ' → ' + f2(c.roasMax) + ' (Ads GMV ' + usd(c.ag) + ' so với ' + usd(p.ag) + ').');
-    if (c.am > 0) eff.push(c.pv > 0 || p.pv > 0 ? 'Lượt xem trang sản phẩm ' + Math.round(c.pv).toLocaleString('en-US') + ' so với ' + Math.round(p.pv).toLocaleString('en-US') + ' (' + spc(c.pv, p.pv) + '); đối chiếu thêm với sessions và đơn bên Amazon.' : 'Hiệu quả của Traffic chưa đo được: lượt xem trang sản phẩm đang trống; cần đối chiếu sessions và đơn Amazon cùng kỳ.');
+    var pvOk = c.days && p.days && c.pvDays / c.days >= 0.8 && p.pvDays / p.days >= 0.8;
+    if (c.am > 0) eff.push(pvOk ? 'Lượt xem trang sản phẩm ' + Math.round(c.pv).toLocaleString('en-US') + ' so với ' + Math.round(p.pv).toLocaleString('en-US') + ' (' + spc(c.pv, p.pv) + '); đối chiếu thêm với sessions và đơn bên Amazon.' : 'Hiệu quả của Traffic chưa đo được: lượt xem trang sản phẩm chỉ có dữ liệu ' + c.pvDays + '/' + c.days + ' ngày kỳ này và ' + p.pvDays + '/' + p.days + ' ngày kỳ trước; cần đối chiếu sessions và đơn Amazon cùng kỳ.');
     if (c.am > 0) {
       sol.push('Đặt trần ngân sách Ads Manager theo tuần (kỳ này ' + usd(c.am) + ') và duyệt hằng tuần. Mỗi nhóm Traffic cần 1 chỉ số kiểm chứng sau 7 ngày (sessions/đơn Amazon, lượt vào shop và đơn TTS); nhóm không đạt thì dừng.');
       if (cpc['Amazon'] && cpc['TikTok Shop'] && cpc['Amazon'] > cpc['TikTok Shop'] * 2) sol.push('CPC Traffic to Amazon ' + usd(cpc['Amazon']) + ' gấp ' + (cpc['Amazon'] / cpc['TikTok Shop']).toFixed(1) + ' lần Traffic to TikTok Shop ' + usd(cpc['TikTok Shop']) + '. Nếu mục tiêu là doanh thu TTS thì ưu tiên TikTok Shop; chỉ giữ Amazon khi đo được hiệu quả bên Amazon.');
@@ -1410,12 +1411,13 @@ window.__analysis = (function () {
       if (tc && tp) Object.keys(pc2).forEach(function (q) {
         var y = pp2[q]; if (!y || !pc2[q].od || !y.od) return;
         var d = pc2[q].od / tc - y.od / tp, av = pc2[q].g / pc2[q].od;
-        if (d > 0.05 && (!best || d > best.d)) best = { k: q, d: d, av: av, sh: pc2[q].od / tc, psh: y.od / tp };
+        if (d > 0.05 && av < c.aov && (!best || d > best.d)) best = { k: q, d: d, av: av, sh: pc2[q].od / tc, psh: y.od / tp };
       });
       if (best) cause.push('AOV giảm do cơ cấu đơn: ' + best.k + ' tăng tỷ trọng đơn GMV Max từ ' + Math.round(best.psh * 100) + '% lên ' + Math.round(best.sh * 100) + '% (giá trị mỗi đơn khoảng ' + usd(best.av) + ').');
-      else cause.push('AOV giảm ' + spc(c.aov, p.aov) + ' nhưng cơ cấu đơn GMV Max không đổi rõ; cần đối chiếu giá bán và voucher.');
+      else cause.push('AOV giảm ' + spc(c.aov, p.aov) + ' nhưng cơ cấu đơn GMV Max không giải thích được (không có sản phẩm giá thấp nào tăng tỷ trọng); cần đối chiếu giá bán, voucher và co-funding.');
     }
-    eff.push('Tăng trưởng ' + (dG >= 0 ? 'có' : 'không có') + ' chất lượng khi nhìn riêng GMV không co-funding: ' + spc(c.G0, p.G0) + ', trong khi Total Ads Spend ' + spc(c.tot, p.tot) + '.');
+    var gG0 = p.G0 ? (c.G0 / p.G0 - 1) * 100 : 0, gAd = p.tot ? (c.tot / p.tot - 1) * 100 : 0;
+    eff.push('GMV không co-funding ' + spc(c.G0, p.G0) + ' trong khi Total Ads Spend ' + spc(c.tot, p.tot) + (gAd > gG0 + 5 ? ': chi phí Ads tăng nhanh hơn doanh thu shop tự tạo.' : ': doanh thu tự tạo tăng cùng nhịp với chi phí Ads.'));
     if (c.tacos !== null && p.tacos !== null) eff.push('TACOS ' + p.tacos.toFixed(1) + '% → ' + c.tacos.toFixed(1) + '%: ' + (c.tacos > 100 ? 'chi phí Ads lớn hơn toàn bộ doanh thu của kỳ, shop đang đầu tư tăng trưởng/thương hiệu bằng chi phí Ads.' : 'chi phí Ads thấp hơn doanh thu.'));
     var aff = moves.filter(function (m) { return m.name === 'Affiliate'; })[0], pcd = moves.filter(function (m) { return m.name === 'Product Card'; })[0];
     if (aff && aff.w && aff.d / aff.w <= -0.1 && Math.abs(aff.d) >= 50) sol.push('Phục hồi Affiliate (' + sgn(aff.d) + ', ' + spc(aff.v, aff.w) + '): rà creator đang ra đơn, gửi mẫu và nâng hoa hồng có chọn lọc; theo dõi GMV Affiliate theo tuần.');

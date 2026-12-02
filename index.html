@@ -1618,7 +1618,15 @@ window.__analysis = (function () {
       slides.push({ section: 'So sánh', title: hasPrev ? 'So sánh với kỳ liền trước' : 'So sánh kỳ trước (chưa đủ dữ liệu)',
         table: tbl(cur, 't-mom'), bullets: I.topic('mom', cc) });
 
-      var acts = I.actions(cc);
+      var A = null;
+      try { A = window.__analysis ? window.__analysis.run({ from: from, to: to, pf: pf, pt: pt, hasPrev: hasPrev }) : null; } catch (err) { A = null; }
+      if (A) {
+        var lastOf = function (sec) { var k = -1; slides.forEach(function (s, ix) { if (s.section === sec) k = ix; }); return k; };
+        var ia = lastOf('Kênh bán'); if (ia >= 0) Array.prototype.splice.apply(slides, [ia + 1, 0].concat(A.revenue));
+        var ib = lastOf('Quảng cáo'); if (ib >= 0) Array.prototype.splice.apply(slides, [ib + 1, 0].concat(A.ads));
+        if (A.summary && A.summary.length) slides[1].list = A.summary.concat(['Nguyên nhân, mục đích, hiệu quả và giải pháp nằm ở các slide Phân tích; số liệu tính trực tiếp từ dữ liệu gốc.']).slice(0, 6);
+      }
+      var acts = A && A.actions && A.actions.length ? A.actions : I.actions(cc);
       slides.push({ kind: 'list', section: 'Hành động', title: 'Đề xuất hành động',
         list: acts.length ? acts : ['Không có hành động bắt buộc theo các quy tắc đã đặt; theo dõi lại ở kỳ sau.'],
         note: 'Đề xuất sinh theo quy tắc từ số liệu; quyết định cuối cùng thuộc người phụ trách.' });

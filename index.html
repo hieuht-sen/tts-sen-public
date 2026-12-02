@@ -1169,6 +1169,283 @@ window.__insights = (function () {
     }
   };
 })();
+/* Phân tích theo dữ liệu gốc cho PPTX: quan sát -> nguyên nhân -> mục đích/hiệu quả -> giải pháp.
+   Mọi câu đều được tính từ CSV đã giải mã trong trang (window.__XD.csv), không đọc lại ô số trên dashboard.
+   Không đủ dữ liệu thì trả về null và bộ nhận định cũ (pptx_insights.js) được dùng thay. */
+window.__analysis = (function () {
+  'use strict';
+  var cache = {};
+  function parse(t) {
+    if (!t) return [];
+    if (t.charCodeAt(0) === 0xFEFF) t = t.slice(1);
+    var rows = [], row = [], f = '', q = false, i, c;
+    for (i = 0; i < t.length; i++) {
+      c = t[i];
+      if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(f); f = ''; }
+      else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+      else if (c !== '\r') f += c;
+    }
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    var cols = rows.shift() || [];
+    return rows.filter(function (r) { return !(r.length === 1 && r[0] === ''); }).map(function (r) {
+      var o = {}; cols.forEach(function (k, j) { o[k] = r[j] === undefined ? '' : r[j]; }); return o;
+    });
+  }
+  function ds(name) {
+    var X = window.__XD; if (!X || !X.csv) return null;
+    var k = X.csv[name] != null ? name : Object.keys(X.csv).filter(function (x) { return x.indexOf(name) >= 0; })[0];
+    if (!k || X.csv[k] == null) return null;
+    if (!cache[k] || cache[k].src !== X.csv[k]) cache[k] = { src: X.csv[k], rows: parse(X.csv[k]) };
+    return cache[k].rows;
+  }
+  function n(x) { var v = parseFloat(x); return isNaN(v) ? 0 : v; }
+  function inR(d, a, b) { return d >= a && d <= b; }
+  function usd(v) { var a = Math.abs(v); return (v < 0 ? '-' : '') + '$' + (a >= 100 ? Math.round(a).toLocaleString('en-US') : a.toFixed(2)); }
+  function sgn(v) { return (v >= 0 ? '+' : '-') + usd(Math.abs(v)); }
+  function spc(a, b) { if (!b) return 'mới phát sinh'; var v = (a / b - 1) * 100; return (v >= 0 ? '+' : '-') + Math.abs(v).toFixed(1) + '%'; }
+  function hd(a) { return [a.map(function (t) { return { t: t }; })]; }
+  function f2(v) { return v === null || !isFinite(v) ? '—' : v.toFixed(2); }
+  function dm(s) { return s.slice(8, 10) + '/' + s.slice(5, 7); }
+  function day(s) { var p = s.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
+  function addD(s, k) { return new Date(day(s) + k * 86400000).toISOString().slice(0, 10); }
+  function dayIdx(d, a) { return Math.round((day(d) - day(a)) / 86400000); }
+
+  function metrics(a, b) {
+    var shop = ds('shop_gmv_daily') || [], ads = ds('ads_daily') || [];
+    var m = { G: 0, G0: 0, items: 0, orders: 0, pv: 0, gm: 0, am: 0, ao: 0, ag: 0 };
+    shop.forEach(function (r) {
+      if (!inR(r.date, a, b)) return;
+      m.G += n(r.gmv_with_cofunding); m.G0 += n(r.gmv); m.items += n(r.item_sold_cnt); m.orders += n(r.main_order_cnt); m.pv += n(r.product_page_view_cnt);
+    });
+    ads.forEach(function (r) {
+      if (!inR(r.date, a, b)) return;
+      m.gm += n(r.spend); m.am += n(r.ads_manager_spend); m.ao += n(r.orders); m.ag += n(r.orders) * n(r.aov);
+    });
+    m.tot = m.gm + m.am;
+    m.roasMax = m.gm ? m.ag / m.gm : null;
+    m.roas = m.tot ? m.ag / m.tot : null;
+    m.tacos = m.G ? m.tot / m.G * 100 : null;
+    m.aov = m.items ? m.G / m.items : null;
+    m.cofund = m.G - m.G0;
+    return m;
+  }
+
+  function amDetail(a, b) {
+    var rows = ds('ads_manager_ad_daily') || ds('ad_daily'); if (!rows || !rows.length) return null;
+    var first = {}, dest = {}, camp = {}, blocks = {};
+    rows.forEach(function (r) { if (n(r.spend) > 0 && (!first[r.campaign_id] || r.date < first[r.campaign_id])) first[r.campaign_id] = r.date; });
+    rows.forEach(function (r) {
+      if (!inR(r.date, a, b)) return;
+      var sp = n(r.spend); if (!sp && !n(r.clicks)) return;
+      var d = r.destination || 'Khác';
+      var o = dest[d] || (dest[d] = { sp: 0, imp: 0, clk: 0 }); o.sp += sp; o.imp += n(r.impressions); o.clk += n(r.clicks);
+      var c = camp[r.campaign_id] || (camp[r.campaign_id] = { name: r.campaign_name, dest: d, sp: 0, first: first[r.campaign_id] }); c.sp += sp;
+      var bi = Math.floor(dayIdx(r.date, a) / 7); blocks[bi] = (blocks[bi] || 0) + sp;
+    });
+    var total = 0; Object.keys(dest).forEach(function (k) { total += dest[k].sp; });
+    return { dest: dest, camp: camp, blocks: blocks, total: total };
+  }
+
+  function prodAgg(a, b) {
+    var rows = ds('product_daily') || [], o = {};
+    rows.forEach(function (r) {
+      if (!inR(r.date, a, b)) return;
+      var k = r.product_name || r.product_id, p = o[k] || (o[k] = { sp: 0, od: 0, g: 0 });
+      p.sp += n(r.spend); p.od += n(r.orders); p.g += n(r.ads_gmv);
+    });
+    return o;
+  }
+
+  var CH = [['affiliate', 'Affiliate'], ['seller_video', 'Seller Video'], ['product_card', 'Product Card'], ['seller_live', 'Livestream']];
+  function chanAgg(a, b) {
+    var rows = ds('product_channel_daily') || [], o = {};
+    rows.forEach(function (r) { if (inR(r.date, a, b)) o[r.channel] = (o[r.channel] || 0) + n(r.gmv); });
+    return o;
+  }
+
+  function adsSlides(c, p, a, b, pf, pt, o) {
+    var dTot = c.tot - p.tot, dMax = c.gm - p.gm, dAm = c.am - p.am, dG = c.G - p.G;
+    var main = Math.abs(dAm) > Math.abs(dMax) ? 'Ads Manager' : 'GMV Max';
+    var head = 'Chi phí Ads ' + (dTot >= 0 ? 'tăng ' : 'giảm ') + usd(Math.abs(dTot)) + ' (' + spc(c.tot, p.tot) + '), nguồn chính là ' + main +
+      (dG !== undefined ? '; Total GMV ' + (dG >= 0 ? 'tăng ' : 'giảm ') + usd(Math.abs(dG)) + ' (' + spc(c.G, p.G) + ')' : '');
+    function share(d) { return dTot ? Math.round(d / dTot * 100) + '%' : '—'; }
+    var table = {
+      heads: hd(['Hạng mục', 'Kỳ trước', 'Kỳ này', 'Thay đổi', 'Đóng góp vào mức đổi']),
+      rows: [
+        ['GMV Max spend', usd(p.gm), usd(c.gm), sgn(dMax) + ' (' + spc(c.gm, p.gm) + ')', share(dMax)],
+        ['Ads Manager spend', usd(p.am), usd(c.am), sgn(dAm) + (p.am ? ' (' + spc(c.am, p.am) + ')' : ' (mới)'), share(dAm)],
+        ['Total Ads Spend', usd(p.tot), usd(c.tot), sgn(dTot) + ' (' + spc(c.tot, p.tot) + ')', '100%'],
+        ['Total GMV', usd(p.G), usd(c.G), sgn(dG) + ' (' + spc(c.G, p.G) + ')', ''],
+        ['ROAS GMV Max', f2(p.roasMax), f2(c.roasMax), '', 'Ads GMV / chi GMV Max'],
+        ['ROAS tổng', f2(p.roas), f2(c.roas), '', 'Ads GMV / Total Ads Spend'],
+        ['TACOS', p.tacos === null ? '—' : p.tacos.toFixed(1) + '%', c.tacos === null ? '—' : c.tacos.toFixed(1) + '%', '', 'Total Ads Spend / Total GMV']
+      ]
+    };
+    var obs = [], cause = [], eff = [], sol = [];
+    obs.push('Total Ads Spend ' + usd(c.tot) + ' so với ' + usd(p.tot) + ' (' + spc(c.tot, p.tot) + ', ' + sgn(dTot) + ').');
+    obs.push('GMV Max ' + sgn(dMax) + ' (' + spc(c.gm, p.gm) + '); Ads Manager ' + sgn(dAm) + (p.am ? ' (' + spc(c.am, p.am) + ')' : ' (kỳ trước không chi)') + '. Phần ' + (dTot >= 0 ? 'tăng' : 'giảm') + ' chủ yếu do ' + main + '.');
+    obs.push('Total GMV ' + (dG >= 0 ? 'tăng ' : 'giảm ') + usd(Math.abs(dG)) + ' (' + spc(c.G, p.G) + ')' + (dTot > 0 && dG >= 0 ? ': mỗi $1 chi thêm chỉ kéo thêm khoảng $' + (dG / dTot).toFixed(2) + ' GMV.' : '.'));
+    var am = c.am > 0 ? amDetail(a, b) : null;
+    var dests = [];
+    if (am) {
+      var cids = Object.keys(am.camp), nnew = 0, minFirst = null;
+      cids.forEach(function (k) { var f = am.camp[k].first; if (f && f >= a) { nnew++; if (!minFirst || f < minFirst) minFirst = f; } });
+      cause.push('Ads Manager chi ' + usd(c.am) + (p.am ? ' (kỳ trước ' + usd(p.am) + ')' : ' (kỳ trước không chi)') + ' qua ' + cids.length + ' campaign, trong đó ' + nnew + ' campaign mở mới trong kỳ' + (minFirst ? ', sớm nhất từ ' + dm(minFirst) : '') + '.');
+      var bl = Object.keys(am.blocks).map(Number).sort(function (x, y) { return x - y; });
+      var peak = bl.reduce(function (m, k) { return am.blocks[k] > (am.blocks[m] || 0) ? k : m; }, bl[0]);
+      cause.push('Chi theo mốc 7 ngày: ' + bl.map(function (k) { var s = addD(a, k * 7), e = addD(a, k * 7 + 6); if (e > b) e = b; return dm(s) + '–' + dm(e) + ' ' + usd(am.blocks[k]); }).join(' · ') + '. Cao nhất: ' + dm(addD(a, peak * 7)) + '–' + dm(addD(a, peak * 7 + 6) > b ? b : addD(a, peak * 7 + 6)) + '.');
+      dests = Object.keys(am.dest).sort(function (x, y) { return am.dest[y].sp - am.dest[x].sp; });
+      cause.push('Theo đích đến: ' + dests.map(function (d) { return 'Traffic to ' + d + ' ' + usd(am.dest[d].sp) + ' (' + Math.round(am.dest[d].sp / am.total * 100) + '%)'; }).join('; ') + '.');
+    } else if (c.am > 0) {
+      cause.push('Ads Manager chi ' + usd(c.am) + ' nhưng chưa có dữ liệu theo campaign trong kỳ để tách nguyên nhân.');
+    } else {
+      cause.push('Ads Manager không chi trong kỳ; thay đổi hoàn toàn do GMV Max, xem phân bổ theo sản phẩm ở slide sau.');
+    }
+    var purpose = { 'Amazon': 'kéo người xem TikTok sang Amazon để tăng nhận biết và traffic cho listing Amazon', 'TikTok Shop': 'đưa người xem vào shop TikTok để chuyển đổi bằng GMV Max và Affiliate' };
+    var cpc = {};
+    dests.forEach(function (d) {
+      var x = am.dest[d]; cpc[d] = x.clk ? x.sp / x.clk : null;
+      eff.push('Traffic to ' + d + ' (mục đích: ' + (purpose[d] || 'kéo traffic') + '): ' + Math.round(x.clk).toLocaleString('en-US') + ' click, CPC ' + (cpc[d] === null ? '—' : usd(cpc[d])) + '. Không có mục tiêu đơn nên không tính vào ROAS.');
+    });
+    if (c.roas !== null && p.roas !== null) eff.push('ROAS tổng ' + f2(p.roas) + ' → ' + f2(c.roas) + ' vì chi phí Traffic nằm ở mẫu số; riêng GMV Max ROAS ' + f2(p.roasMax) + ' → ' + f2(c.roasMax) + ' (Ads GMV ' + usd(c.ag) + ' so với ' + usd(p.ag) + ').');
+    if (c.am > 0) eff.push(c.pv > 0 || p.pv > 0 ? 'Lượt xem trang sản phẩm ' + Math.round(c.pv).toLocaleString('en-US') + ' so với ' + Math.round(p.pv).toLocaleString('en-US') + ' (' + spc(c.pv, p.pv) + '); đối chiếu thêm với sessions và đơn bên Amazon.' : 'Hiệu quả của Traffic chưa đo được: lượt xem trang sản phẩm đang trống; cần đối chiếu sessions và đơn Amazon cùng kỳ.');
+    if (c.am > 0) {
+      sol.push('Đặt trần ngân sách Ads Manager theo tuần (kỳ này ' + usd(c.am) + ') và duyệt hằng tuần. Mỗi nhóm Traffic cần 1 chỉ số kiểm chứng sau 7 ngày (sessions/đơn Amazon, lượt vào shop và đơn TTS); nhóm không đạt thì dừng.');
+      if (cpc['Amazon'] && cpc['TikTok Shop'] && cpc['Amazon'] > cpc['TikTok Shop'] * 2) sol.push('CPC Traffic to Amazon ' + usd(cpc['Amazon']) + ' gấp ' + (cpc['Amazon'] / cpc['TikTok Shop']).toFixed(1) + ' lần Traffic to TikTok Shop ' + usd(cpc['TikTok Shop']) + '. Nếu mục tiêu là doanh thu TTS thì ưu tiên TikTok Shop; chỉ giữ Amazon khi đo được hiệu quả bên Amazon.');
+    }
+    if (c.roasMax !== null && p.roasMax !== null && c.roasMax > p.roasMax && c.roas < p.roas) sol.push('Tách KPI: dùng ROAS GMV Max (' + f2(c.roasMax) + ') để đánh giá bán hàng; tính chi phí Traffic vào ngân sách thương hiệu với KPI riêng để ROAS tổng không bị hiểu sai.');
+    if (c.roasMax !== null && c.roasMax < 1) sol.push('ROAS GMV Max ' + f2(c.roasMax) + ' vẫn dưới 1: mỗi $1 chi chưa thu về đủ $1 Ads GMV. Xem phân bổ theo sản phẩm ở slide kế tiếp.');
+    if (!sol.length) sol.push('Giữ nguyên cấu trúc Ads; theo dõi lại ở kỳ sau.');
+    var note = 'Nguồn: ads_daily, ads_manager_ad_daily (kỳ ' + dm(a) + '–' + dm(b) + ' so với ' + dm(pf) + '–' + dm(pt) + '). Mục đích campaign suy ra từ tên và đích đến, cần team xác nhận.';
+    return {
+      slides: [
+        { kind: 'analysis', section: 'Phân tích', title: 'Chi phí Ads: tăng từ đâu và vì sao', headline: head, table: table, cols: [{ h: 'Quan sát', items: obs }, { h: 'Nguyên nhân', items: cause }], note: note },
+        { kind: 'analysis', section: 'Phân tích', title: 'Chi phí Ads: mục đích, hiệu quả và giải pháp', headline: head, cols: [{ h: 'Mục đích và hiệu quả', items: eff }, { h: 'Giải pháp', items: sol }], note: note }
+      ], head: head, sol: sol
+    };
+  }
+
+  function prodSlides(c, p, a, b, pf, pt) {
+    var pc = prodAgg(a, b), pp = prodAgg(pf, pt);
+    var names = Object.keys(pc).concat(Object.keys(pp).filter(function (k) { return !pc[k]; }));
+    names = names.filter(function (k) { return ((pc[k] || {}).sp || 0) > 0 || ((pp[k] || {}).sp || 0) > 0; });
+    if (!names.length) return null;
+    names.sort(function (x, y) { return ((pc[y] || {}).sp || 0) - ((pc[x] || {}).sp || 0); });
+    var z = { sp: 0, od: 0, g: 0 };
+    function roas(o) { return o.sp ? o.g / o.sp : null; }
+    var totC = { sp: 0, od: 0, g: 0 }, totP = { sp: 0, od: 0, g: 0 };
+    names.forEach(function (k) { var x = pc[k] || z, y = pp[k] || z; totC.sp += x.sp; totC.od += x.od; totC.g += x.g; totP.sp += y.sp; totP.od += y.od; totP.g += y.g; });
+    var rows = names.map(function (k) {
+      var x = pc[k] || z, y = pp[k] || z;
+      return [k, usd(y.sp), usd(x.sp), spc(x.sp, y.sp), f2(roas(y)), f2(roas(x)), Math.round(y.od) + ' → ' + Math.round(x.od)];
+    });
+    rows.push(['Tổng GMV Max', usd(totP.sp), usd(totC.sp), spc(totC.sp, totP.sp), f2(roas(totP)), f2(roas(totC)), Math.round(totP.od) + ' → ' + Math.round(totC.od)]);
+    var table = { heads: hd(['Sản phẩm', 'Chi kỳ trước', 'Chi kỳ này', 'Đổi', 'ROAS trước', 'ROAS này', 'Đơn trước → này']), rows: rows };
+    var up = null, down = null;
+    names.forEach(function (k) {
+      var d = (pc[k] || z).sp - (pp[k] || z).sp;
+      if (!up || d > up.d) up = { k: k, d: d }; if (!down || d < down.d) down = { k: k, d: d };
+    });
+    var shifted = up && down && up.d > 100 && down.d < -100;
+    var head = shifted ? 'Ngân sách GMV Max chuyển từ ' + down.k + ' (' + spc((pc[down.k] || z).sp, (pp[down.k] || z).sp) + ') sang ' + up.k + ' (' + spc((pc[up.k] || z).sp, (pp[up.k] || z).sp) + ')' : 'Chi phí GMV Max theo sản phẩm: ' + spc(totC.sp, totP.sp) + ' so với kỳ trước';
+    var avg = roas(totC);
+    var obs = [], cause = [], eff = [], sol = [];
+    names.forEach(function (k) {
+      var x = pc[k] || z; if (!x.sp) return;
+      obs.push(k + ': chi ' + usd(x.sp) + ' (' + Math.round(x.sp / totC.sp * 100) + '% ngân sách GMV Max), ' + Math.round(x.od) + ' đơn, ROAS ' + f2(roas(x)) + '.');
+    });
+    cause.push('Tổng GMV Max ' + sgn(totC.sp - totP.sp) + ' (' + spc(totC.sp, totP.sp) + '); đơn ' + Math.round(totP.od) + ' → ' + Math.round(totC.od) + ' và Ads GMV ' + usd(totP.g) + ' → ' + usd(totC.g) + '.');
+    if (shifted) cause.push('Chi phí dịch chuyển: ' + down.k + ' ' + sgn(down.d) + ', ' + up.k + ' ' + sgn(up.d) + '. GMV Max chạy mỗi sản phẩm một campaign nên đây là thay đổi ngân sách/campaign theo sản phẩm; lý do quyết định cần team xác nhận.');
+    names.forEach(function (k) {
+      var x = pc[k] || z, y = pp[k] || z; if (!x.sp || !y.sp) return;
+      eff.push(k + ': ROAS ' + f2(roas(y)) + ' → ' + f2(roas(x)) + ', đơn ' + Math.round(y.od) + ' → ' + Math.round(x.od) + (roas(x) < 1 ? ' (dưới mức tham chiếu 1.0)' : '') + '.');
+    });
+    var worst = null, best = null;
+    names.forEach(function (k) {
+      var x = pc[k] || z; if (!x.sp || x.sp < 100) return;
+      var r = roas(x); if (r === null) return;
+      if (!best || r > best.r) best = { k: k, r: r, sh: x.sp / totC.sp };
+      if (x.sp / totC.sp >= 0.2 && (!worst || r < worst.r)) worst = { k: k, r: r, sh: x.sp / totC.sp, sp: x.sp };
+    });
+    if (worst && avg !== null && worst.r < avg * 0.8) sol.push('Giảm ngân sách hoặc sửa creative/giá cho ' + worst.k + ': chiếm ' + Math.round(worst.sh * 100) + '% chi GMV Max (' + usd(worst.sp) + ') nhưng ROAS chỉ ' + f2(worst.r) + ' so với mức chung ' + f2(avg) + '.');
+    if (best && worst && best.k !== worst.k) sol.push('Thử nâng ngân sách dần cho ' + best.k + ' (ROAS ' + f2(best.r) + ' cao nhất) thay vì dồn vào sản phẩm ROAS thấp; mỗi lần tăng không quá 20% và đọc lại ROAS sau 3 ngày.');
+    if (!sol.length) sol.push('Phân bổ hiện tại không có sản phẩm nào lệch hiệu quả rõ rệt; theo dõi lại ở kỳ sau.');
+    var note = 'Nguồn: product_daily (GMV Max theo sản phẩm; Ads Manager không tách được theo sản phẩm). Kỳ ' + dm(a) + '–' + dm(b) + ' so với ' + dm(pf) + '–' + dm(pt) + '.';
+    return {
+      slides: [
+        { kind: 'analysis', section: 'Phân tích', title: 'GMV Max theo sản phẩm: ngân sách đang đi đâu', headline: head, table: table, cols: [{ h: 'Quan sát', items: obs }, { h: 'Nguyên nhân', items: cause }], note: note },
+        { kind: 'analysis', section: 'Phân tích', title: 'GMV Max theo sản phẩm: hiệu quả và giải pháp', headline: head, cols: [{ h: 'Hiệu quả', items: eff }, { h: 'Giải pháp', items: sol }], note: note }
+      ], head: head, sol: sol
+    };
+  }
+
+  function revSlides(c, p, a, b, pf, pt) {
+    var cc = chanAgg(a, b), pp = chanAgg(pf, pt), dG = c.G - p.G;
+    var rows = [], moves = [];
+    CH.forEach(function (x) {
+      var v = cc[x[0]] || 0, w = pp[x[0]] || 0; if (!v && !w) return;
+      rows.push([x[1], usd(w), usd(v), sgn(v - w), spc(v, w)]); moves.push({ name: x[1], d: v - w, v: v, w: w });
+    });
+    rows.push(['TikTok co-funding', usd(p.cofund), usd(c.cofund), sgn(c.cofund - p.cofund), spc(c.cofund, p.cofund)]); moves.push({ name: 'TikTok co-funding', d: c.cofund - p.cofund, v: c.cofund, w: p.cofund });
+    rows.push(['Total GMV', usd(p.G), usd(c.G), sgn(dG), spc(c.G, p.G)]);
+    var table = { heads: hd(['Kênh', 'Kỳ trước', 'Kỳ này', 'Chênh lệch', '%']), rows: rows };
+    var sorted = moves.slice().sort(function (x, y) { return y.d - x.d; });
+    var topUp = sorted[0], topDown = sorted[sorted.length - 1];
+    var head = 'Total GMV ' + (dG >= 0 ? 'tăng ' : 'giảm ') + usd(Math.abs(dG)) + ' (' + spc(c.G, p.G) + '): ' + (topUp.d > 0 ? topUp.name + ' ' + sgn(topUp.d) : '') + (topUp.d > 0 && topDown.d < 0 ? ', ' : '') + (topDown.d < 0 ? topDown.name + ' ' + sgn(topDown.d) : '');
+    var itemsEff = (c.items - p.items) * (p.aov || 0), aovEff = ((c.aov || 0) - (p.aov || 0)) * c.items;
+    var obs = [], cause = [], eff = [], sol = [];
+    obs.push('Total GMV ' + sgn(dG) + ' = số lượng bán ' + sgn(itemsEff) + ' (items ' + Math.round(p.items) + ' → ' + Math.round(c.items) + ') + giá trị mỗi đơn ' + sgn(aovEff) + ' (AOV ' + usd(p.aov || 0) + ' → ' + usd(c.aov || 0) + ').');
+    var ups = moves.filter(function (m) { return m.d > 0; }).sort(function (x, y) { return y.d - x.d; }), downs = moves.filter(function (m) { return m.d < 0; }).sort(function (x, y) { return x.d - y.d; });
+    if (ups.length) obs.push('Kênh tăng: ' + ups.map(function (m) { return m.name + ' ' + sgn(m.d) + ' (' + spc(m.v, m.w) + ')'; }).join('; ') + '.');
+    if (downs.length) obs.push('Kênh giảm: ' + downs.map(function (m) { return m.name + ' ' + sgn(m.d) + ' (' + spc(m.v, m.w) + ')'; }).join('; ') + '.');
+    var csh = c.G ? c.cofund / c.G * 100 : 0, psh = p.G ? p.cofund / p.G * 100 : 0, dCo = c.cofund - p.cofund;
+    cause.push('TikTok co-funding chiếm ' + csh.toFixed(1) + '% Total GMV (kỳ trước ' + psh.toFixed(1) + '%), ' + sgn(dCo) + (dG > 0 && dCo >= dG * 0.5 ? ': hơn một nửa phần tăng của Total GMV đến từ trợ giá nền tảng, không phải từ kênh tự tạo.' : '.'));
+    cause.push('GMV không co-funding ' + usd(c.G0) + ' so với ' + usd(p.G0) + ' (' + spc(c.G0, p.G0) + '): đây là phần doanh thu thực sự do shop tạo ra.');
+    var pc2 = prodAgg(a, b), pp2 = prodAgg(pf, pt);
+    if (c.aov !== null && p.aov !== null && c.aov < p.aov) {
+      var tc = 0, tp = 0, k, best = null;
+      Object.keys(pc2).forEach(function (q) { tc += pc2[q].od; }); Object.keys(pp2).forEach(function (q) { tp += pp2[q].od; });
+      if (tc && tp) Object.keys(pc2).forEach(function (q) {
+        var y = pp2[q]; if (!y || !pc2[q].od || !y.od) return;
+        var d = pc2[q].od / tc - y.od / tp, av = pc2[q].g / pc2[q].od;
+        if (d > 0.05 && (!best || d > best.d)) best = { k: q, d: d, av: av, sh: pc2[q].od / tc, psh: y.od / tp };
+      });
+      if (best) cause.push('AOV giảm do cơ cấu đơn: ' + best.k + ' tăng tỷ trọng đơn GMV Max từ ' + Math.round(best.psh * 100) + '% lên ' + Math.round(best.sh * 100) + '% (giá trị mỗi đơn khoảng ' + usd(best.av) + ').');
+      else cause.push('AOV giảm ' + spc(c.aov, p.aov) + ' nhưng cơ cấu đơn GMV Max không đổi rõ; cần đối chiếu giá bán và voucher.');
+    }
+    eff.push('Tăng trưởng ' + (dG >= 0 ? 'có' : 'không có') + ' chất lượng khi nhìn riêng GMV không co-funding: ' + spc(c.G0, p.G0) + ', trong khi Total Ads Spend ' + spc(c.tot, p.tot) + '.');
+    if (c.tacos !== null && p.tacos !== null) eff.push('TACOS ' + p.tacos.toFixed(1) + '% → ' + c.tacos.toFixed(1) + '%: ' + (c.tacos > 100 ? 'chi phí Ads lớn hơn toàn bộ doanh thu của kỳ, shop đang đầu tư tăng trưởng/thương hiệu bằng chi phí Ads.' : 'chi phí Ads thấp hơn doanh thu.'));
+    var aff = moves.filter(function (m) { return m.name === 'Affiliate'; })[0], pcd = moves.filter(function (m) { return m.name === 'Product Card'; })[0];
+    if (aff && aff.w && aff.d / aff.w <= -0.1 && Math.abs(aff.d) >= 50) sol.push('Phục hồi Affiliate (' + sgn(aff.d) + ', ' + spc(aff.v, aff.w) + '): rà creator đang ra đơn, gửi mẫu và nâng hoa hồng có chọn lọc; theo dõi GMV Affiliate theo tuần.');
+    if (pcd && pcd.w && pcd.d / pcd.w >= 0.1 && pcd.d >= 50) sol.push('Giữ đà Product Card (' + sgn(pcd.d) + ', ' + spc(pcd.v, pcd.w) + '): giữ nguyên ảnh chính, giá và voucher đang chạy, đo lại hằng tuần.');
+    if (csh >= 40) sol.push('Theo dõi GMV không co-funding song song với Total GMV; không dựa vào trợ giá TikTok khi tính lãi và kế hoạch ngân sách.');
+    if (c.aov !== null && p.aov !== null && c.aov < p.aov) sol.push('Nâng AOV bằng Combo, voucher mua kèm hoặc ngưỡng freeship, vì AOV giảm ' + spc(c.aov, p.aov) + '.');
+    if (!sol.length) sol.push('Cơ cấu kênh không có biến động đáng kể; theo dõi lại ở kỳ sau.');
+    var note = 'Nguồn: shop_gmv_daily, product_channel_daily. Kỳ ' + dm(a) + '–' + dm(b) + ' so với ' + dm(pf) + '–' + dm(pt) + '. Total GMV = các kênh + TikTok co-funding.';
+    return {
+      slides: [
+        { kind: 'analysis', section: 'Phân tích', title: 'Doanh thu: kênh nào tạo ra phần chênh lệch', headline: head, table: table, cols: [{ h: 'Quan sát', items: obs }, { h: 'Nguyên nhân', items: cause }], note: note },
+        { kind: 'analysis', section: 'Phân tích', title: 'Doanh thu: chất lượng tăng trưởng và giải pháp', headline: head, cols: [{ h: 'Hiệu quả', items: eff }, { h: 'Giải pháp', items: sol }], note: note }
+      ], head: head, sol: sol
+    };
+  }
+
+  function run(o) {
+    if (!o || !o.hasPrev || !window.__XD) return null;
+    var c = metrics(o.from, o.to), p = metrics(o.pf, o.pt);
+    if (!c.G || !p.G) return null;
+    var ads = adsSlides(c, p, o.from, o.to, o.pf, o.pt, o), prod = prodSlides(c, p, o.from, o.to, o.pf, o.pt), rev = revSlides(c, p, o.from, o.to, o.pf, o.pt);
+    var sum = [rev.head + '.', ads.head + '.'];
+    if (c.roas !== null && p.roas !== null) sum.push('ROAS tổng ' + f2(p.roas) + ' → ' + f2(c.roas) + '; riêng GMV Max ' + f2(p.roasMax) + ' → ' + f2(c.roasMax) + '. TACOS ' + (c.tacos === null ? '—' : c.tacos.toFixed(1) + '%') + '.');
+    if (prod) sum.push(prod.head + '.');
+    var acts = [];
+    [ads, prod, rev].forEach(function (x) { if (x) x.sol.forEach(function (s) { if (acts.length < 7 && acts.indexOf(s) < 0) acts.push(s); }); });
+    return { ads: ads.slides.concat(prod ? prod.slides : []), revenue: rev.slides, summary: sum, actions: acts };
+  }
+  return { run: run };
+})();
 /* PPTX export button. Shows when a period is selected in "Khoảng thời gian" (Toàn kỳ, a month, or Tùy chọn from–to).
    Deck: cover, summary, (month overview when the period is part of one month), business results, P&L, ads, channel,
    comparison with the previous period of the same length, and actions. Each content slide has a "Nhận định" panel. */
@@ -1516,7 +1793,7 @@ function scopeCsv(t,cols){const sp=l=>{const f=[];let cur='',q=false;for(let i=0
 const SCOPE_NOTE={all:'',max:'Chỉ tính chi phí và kết quả GMV Max (Ads Manager = 0). Net profit chỉ trừ chi phí GMV Max.',mgr:'Chỉ tính chi phí Ads Manager (không có đơn/GMV nên ROAS, ACOS, CPA = 0). Net profit chỉ trừ chi phí Ads Manager.'};
 function initScope(){const sc=$('f-scope');sc.replaceChildren();[['all','All'],['max','GMV Max'],['mgr','Ads Manager']].forEach(([k,l])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.dataset.k=k;b.className=k===SCOPE?'on':'';b.onclick=()=>setScope(k);sc.appendChild(b)})}
 async function setScope(k){if(k===SCOPE)return;SCOPE=k;document.querySelectorAll('#f-scope button').forEach(x=>x.className=x.dataset.k===k?'on':'');$('f-scope-note').textContent=SCOPE_NOTE[k];ENGINE=null;PDL=null;if(curKey.startsWith('custom:')){const ft=curKey.slice(7).split('_');await showCustom(ft[0],ft[1])}else await showKey(curKey||'all')}
-async function ensureEngine(){if(ENGINE)return ENGINE;const X=await ensureXD();
+async function ensureEngine(){if(ENGINE)return ENGINE;const X=await ensureXD(); window.__XD=X;
  const csv={};Object.values(X.maps.br).forEach(n=>{csv[n]=X.csv[n]});
  if(SCOPE!=='all'&&csv.ads_daily)csv.ads_daily=scopeCsv(csv.ads_daily,SCOPE==='max'?['ads_manager_spend']:['spend','orders','cpa','roi']);ENGINE=window.__custom.buildEngine(csv,X.consts);
  PDL=window.__custom.csvParse(SCOPE==='mgr'?scopeCsv(X.csv.product_daily,['spend','orders','ads_gmv']):X.csv.product_daily);

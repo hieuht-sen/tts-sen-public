@@ -525,7 +525,7 @@ function buildPayload(E, FROM, TO, pdlCsv){
         const money=!(opt.txt||opt.kind==='int'||opt.kind==='pct') && x.gmvbase>0;
         cells.push(cell(money?(pyFixed1(v/x.gmvbase*100)+'%'):'—','chg'));
       });
-      rows.push({cls:opt.cls||'', cells});
+      rows.push(Object.assign({cls:opt.cls||'', cells}, opt.tog?{tog:opt.tog}:{}, opt.child?{child:opt.child}:{}));
     }
     const S=(l,f,opt)=>R(l,f,Object.assign({},opt,{cls:'sec'}));
     S('Sản phẩm',x=>(x.ordsa||0)+(x.samples||0),{kind:'int'}); R('Sản lượng bán',x=>x.ordsa,{kind:'int',ind:1}); R('Đơn sample',x=>x.samples,{kind:'int',ind:1});
@@ -540,7 +540,7 @@ function buildPayload(E, FROM, TO, pdlCsv){
     rows.push({cls:'sec',cells:[cell('Lợi nhuận')].concat(allx.flatMap(()=>[cell(''),cell('','chg')]))});
     S('Gross profit',x=>x.gross_profit,{sign:1});
     R('Sample Landed cost',x=>-x.landed_sample,{ind:1}); R('Sample Fulfillment fee',x=>-(x.mcf_sample+x.fbt_sample),{ind:1});
-    R('Advertising',x=>-(x.ads+x.adsm),{ind:1}); R('Storage fee',x=>-x.storage,{ind:1,estk:'est_stor'}); R('Điều chỉnh khác',x=>x.other_adj,{ind:1});
+    R('Advertising',x=>-(x.ads+x.adsm),{ind:1,tog:'ads'}); R('GMV Max',x=>-x.ads,{ind:1,child:'ads'}); R('Ads Manager',x=>-x.adsm,{ind:1,child:'ads'}); R('Storage fee',x=>-x.storage,{ind:1,estk:'est_stor'}); R('Điều chỉnh khác',x=>x.other_adj,{ind:1});
     S('Net profit',x=>x.net_profit,{sign:1});
     R('Biên lợi nhuận ròng / Doanh thu',x=>Math.max(0,x.rvv)>0?x.net_profit/Math.max(0,x.rvv):0,{kind:'pct',ind:1,sign:1});
     return {head,rows};

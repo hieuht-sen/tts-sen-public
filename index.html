@@ -1692,11 +1692,11 @@ const $=id=>document.getElementById(id);
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const GN={day:'Ngày',week:'Tuần',month:'Tháng'};
 const st={sh:'week',pl:'week',c0:'day',c3:'day',c4:'day',ovc:'day',bt:'week',ap1:'day',ap2:'day',ap4:'day',prod:'all',ca1:'day',ca2:'day'};
-function table(t,d,twoRow){t.replaceChildren();const th=el('thead');
+const OPENP={ads:true}; function table(t,d,twoRow){t.replaceChildren();const th=el('thead');
  if(twoRow){const r1=el('tr'),r2=el('tr');d.head.forEach((h,i)=>{const c=el('th','',h);if(i===0){c.rowSpan=2}else{c.colSpan=2;c.style.textAlign='center';c.style.borderLeft='1px solid var(--line)'}r1.appendChild(c)});
   d.head.slice(1).forEach(()=>{d.sub.forEach(s=>r2.appendChild(el('th','',s)))});th.append(r1,r2)}
  else{const r=el('tr');d.head.forEach(h=>r.appendChild(el('th','',h)));th.appendChild(r)}
- t.appendChild(th);const tb=el('tbody');d.rows.forEach(r=>{const tr=el('tr',r.cls);r.cells.forEach(c=>tr.appendChild(el('td',c.c,c.t)));tb.appendChild(tr)});t.appendChild(tb)}
+ t.appendChild(th);const tb=el('tbody');d.rows.forEach(r=>{const tr=el('tr',r.cls);if(r.child){tr.dataset.child=r.child;if(!OPENP[r.child])tr.style.display='none';tr.style.background='rgba(100,116,139,.07)'}r.cells.forEach((c,i)=>{const td=el('td',c.c,c.t);if(i===0&&r.child){td.style.paddingLeft='34px';td.textContent='↳ '+c.t}if(i===0&&r.tog){const k=r.tog;const ar=el('span','',OPENP[k]?'▾ ':'▸ ');ar.style.cssText='cursor:pointer;color:var(--mut);user-select:none';td.textContent='';td.appendChild(ar);td.appendChild(document.createTextNode(c.t));td.style.cursor='pointer';td.onclick=()=>{OPENP[k]=!OPENP[k];ar.textContent=OPENP[k]?'▾ ':'▸ ';tb.querySelectorAll('[data-child="'+k+'"]').forEach(x=>{x.style.display=OPENP[k]?'':'none'})}}tr.appendChild(td)});tb.appendChild(tr)});t.appendChild(tb)}
 const tip=$('tip');
 function showTip(ev,lines){tip.replaceChildren();lines.forEach((l,i)=>{const d=el('div');if(l&&l.c){const o=el('i');o.style.cssText='display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--'+l.c+')';d.append(o,l.t)}else{d.textContent=l;if(i===0)d.style.color='var(--mut)'}tip.appendChild(d)});tip.style.opacity=1;
  let x=ev.clientX+14,y=ev.clientY+14;if(x+tip.offsetWidth>innerWidth-8)x=ev.clientX-tip.offsetWidth-14;if(y+tip.offsetHeight>innerHeight-8)y=ev.clientY-tip.offsetHeight-14;tip.style.left=Math.max(4,x)+'px';tip.style.top=Math.max(4,y)+'px'}

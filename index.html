@@ -1650,9 +1650,6 @@ window.__analysis = (function () {
       status('Đang tạo file PPTX…');
       await window.__pptx.build({ file: 'TTS_SEN_' + from + '_' + to + '.pptx', slides: slides });
       status('Đã xuất file PPTX kỳ ' + dmy(from) + ' – ' + dmy(to) + '.');
-      await window.__pptx.build({ file: 'TTS_SEN_' + from + '_' + to + '.pptx', slides: slides });
-      cleanup([mon, wk].concat(pv ? [pv] : []));
-      status('Đã xuất file PPTX tuần ' + dmy(from) + ' – ' + dmy(to) + '.');
     } catch (e) {
       status('Không xuất được PPTX (' + (e && e.message ? e.message : e) + ').');
     } finally {

@@ -1571,13 +1571,14 @@ window.__analysis = (function () {
     var sub = from.slice(0, 7) === to.slice(0, 7) && !(from === ms && to === me);
     var pf = addD(from, -len), pt = addD(from, -1), hasPrev = pf >= DI.dataStart;
     // Quy tắc kỳ so sánh (dùng chung cho bìa, bảng so sánh và phần Phân tích):
-    // - đủ tháng dương lịch (đến đúng ngày cuối tháng): so với cả tháng trước;
-    // - tháng chưa kết thúc (kể cả khi dữ liệu mới tới giữa tháng): so với cùng số ngày từ đầu tháng trước;
-    // - kỳ khác: kỳ liền trước cùng độ dài.
-    if (from === ms) {
-      var cmpEnd = addD(ms, -1), cmpStart = monthStart(cmpEnd), calEnd = monthEnd(from);
-      if (to === calEnd) { pf = cmpStart; pt = cmpEnd; }
-      else if (to < calEnd) { pf = cmpStart; pt = minD(addD(cmpStart, len - 1), cmpEnd); }
+    // - kỳ nằm trong một tháng (tháng đang chạy hay khoảng tự chọn): dời đúng 1 tháng; đủ tháng: cả tháng trước;
+    //   cùng ngày trong tháng trước (ngày vượt số ngày của tháng trước thì lấy ngày cuối tháng trước);
+    // - kỳ trải qua nhiều tháng (Toàn kỳ, khoảng chéo tháng): kỳ liền trước cùng độ dài.
+    if (from.slice(0, 7) === to.slice(0, 7)) {
+      var cmpEnd = addD(ms, -1), cmpStart = monthStart(cmpEnd);
+      pf = minD(cmpStart.slice(0, 8) + from.slice(8, 10), cmpEnd);
+      pt = minD(cmpStart.slice(0, 8) + to.slice(8, 10), cmpEnd);
+      if (from === ms && to === monthEnd(from)) pt = cmpEnd; // đủ tháng: so với cả tháng trước
       hasPrev = pf >= DI.dataStart;
     }
     var lists = [];

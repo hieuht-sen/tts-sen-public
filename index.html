@@ -1297,7 +1297,7 @@ window.__analysis = (function () {
       cause.push('Ads Manager chi ' + usd(c.am) + (p.am ? ' (kỳ trước ' + usd(p.am) + ')' : ' (kỳ trước không chi)') + ' qua ' + cids.length + ' campaign, trong đó ' + nnew + ' campaign mở mới trong kỳ' + (minFirst ? ', sớm nhất từ ' + dm(minFirst) : '') + '.');
       var bl = Object.keys(am.blocks).map(Number).sort(function (x, y) { return x - y; });
       var peak = bl.reduce(function (m, k) { return am.blocks[k] > (am.blocks[m] || 0) ? k : m; }, bl[0]);
-      cause.push('Chi theo mốc 7 ngày: ' + bl.map(function (k) { var s = addD(a, k * 7), e = addD(a, k * 7 + 6); if (e > b) e = b; return dm(s) + '–' + dm(e) + ' ' + usd(am.blocks[k]); }).join(' · ') + '. Cao nhất: ' + dm(addD(a, peak * 7)) + '–' + dm(addD(a, peak * 7 + 6) > b ? b : addD(a, peak * 7 + 6)) + '.');
+      cause.push('Chi theo mốc 7 ngày: ' + bl.map(function (k) { var s = addD(a, k * 7), e = addD(a, k * 7 + 6); if (e > b) e = b; return dm(s) + '–' + dm(e) + ' ' + usd(am.blocks[k]); }).join(' · ') + '.' + (bl.length > 1 ? ' Cao nhất: ' + dm(addD(a, peak * 7)) + '–' + dm(addD(a, peak * 7 + 6) > b ? b : addD(a, peak * 7 + 6)) + '.' : ''));
       dests = Object.keys(am.dest).sort(function (x, y) { return am.dest[y].sp - am.dest[x].sp; });
       cause.push('Theo đích đến: ' + dests.map(function (d) { return 'Traffic to ' + d + ' ' + usd(am.dest[d].sp) + ' (' + Math.round(am.dest[d].sp / am.total * 100) + '%)'; }).join('; ') + '.');
     } else if (c.am > 0) {
@@ -1570,6 +1570,16 @@ window.__analysis = (function () {
     // Month block only when the period is part of one month and is not the whole month.
     var sub = from.slice(0, 7) === to.slice(0, 7) && !(from === ms && to === me);
     var pf = addD(from, -len), pt = addD(from, -1), hasPrev = pf >= DI.dataStart;
+    // Quy tắc kỳ so sánh (dùng chung cho bìa, bảng so sánh và phần Phân tích):
+    // - đủ tháng dương lịch (đến đúng ngày cuối tháng): so với cả tháng trước;
+    // - tháng chưa kết thúc (kể cả khi dữ liệu mới tới giữa tháng): so với cùng số ngày từ đầu tháng trước;
+    // - kỳ khác: kỳ liền trước cùng độ dài.
+    if (from === ms) {
+      var cmpEnd = addD(ms, -1), cmpStart = monthStart(cmpEnd), calEnd = monthEnd(from);
+      if (to === calEnd) { pf = cmpStart; pt = cmpEnd; }
+      else if (to < calEnd) { pf = cmpStart; pt = minD(addD(cmpStart, len - 1), cmpEnd); }
+      hasPrev = pf >= DI.dataStart;
+    }
     var lists = [];
     try {
       var mon = null;
@@ -1624,9 +1634,7 @@ window.__analysis = (function () {
 
       var A = null;
       try {
-        var apf = pf, apt = pt, ahas = hasPrev;
-        if (from === ms && to === me) { var lastDay = addD(ms, -1), lastStart = monthStart(lastDay); if (lastStart >= DI.dataStart) { apf = lastStart; apt = lastDay; ahas = true; } }
-        A = window.__analysis ? window.__analysis.run({ from: from, to: to, pf: apf, pt: apt, hasPrev: ahas }) : null;
+        A = window.__analysis ? window.__analysis.run({ from: from, to: to, pf: pf, pt: pt, hasPrev: hasPrev }) : null;
       } catch (err) { A = null; }
       if (A) {
         var lastOf = function (sec) { var k = -1; slides.forEach(function (s, ix) { if (s.section === sec) k = ix; }); return k; };

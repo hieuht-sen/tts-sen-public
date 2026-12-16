@@ -364,7 +364,7 @@ function cls3(a,d){return (!d||Math.abs(a)<1e-9)?'':((a>0)===(d>0)?'ok':'bad')}
 function buildPayload(E, FROM, TO, pdlCsv){
   const sfCompute=mkSfCompute(E), agg=mkAgg(E), shAgg=mkShAgg(E);
   const GR=['day','week','month'];
-  const [PF,PT,PMONTH]=_prev_range(FROM,TO);
+  const [PF,PT,PMONTH]=(window.__prevOv&&window.__prevOv.f===FROM&&window.__prevOv.t===TO)?[window.__prevOv.pf,window.__prevOv.pt,false]:_prev_range(FROM,TO);
   const NOPREV=PF<DATA_START;
   const NDAYS=diffD(TO,FROM)+1, PNDAYS=diffD(PT,PF)+1;
   const MON=d=>parseInt(d.slice(5,7));
@@ -1581,12 +1581,16 @@ window.__analysis = (function () {
       if (from === ms && to === monthEnd(from)) pt = cmpEnd; // đủ tháng: so với cả tháng trước
       hasPrev = pf >= DI.dataStart;
     }
-    var lists = [];
+    var lists = [], sc0 = SCOPE;
     try {
       var mon = null;
+      // Bộ slide luôn dùng chế độ Ads = Tất cả (GMV Max + Ads Manager) để các slide khớp với phần Phân tích.
+      if (SCOPE !== 'all') { status('Đang xuất PPTX: đặt chế độ Ads = Tất cả…'); await setScope('all'); }
       if (sub) { status('Đang xuất PPTX: tính tháng ' + dm(ms) + '–' + dm(me) + '…'); await showCustom(ms, me); mon = snap(); lists.push(mon); }
       status('Đang xuất PPTX: tính kỳ ' + dm(from) + '–' + dm(to) + '…');
-      await showCustom(from, to); var cur = snap(); lists.push(cur);
+      // Kỳ so sánh của các thẻ số liệu = kỳ so sánh của bộ slide (cùng quy tắc với phần Phân tích).
+      if (from.slice(0, 7) === to.slice(0, 7) && from.slice(8, 10) !== '01' && hasPrev) window.__prevOv = { f: from, t: to, pf: pf, pt: pt };
+      await showCustom(from, to); window.__prevOv = null; var cur = snap(); lists.push(cur);
       var cc = ctxOf(cur), I = window.__insights;
       var slides = [];
 
@@ -1655,6 +1659,8 @@ window.__analysis = (function () {
       status('Không xuất được PPTX (' + (e && e.message ? e.message : e) + ').');
     } finally {
       cleanup(lists);
+      window.__prevOv = null;
+      if (sc0 !== 'all') { try { await setScope(sc0); } catch (e) { /* giữ trạng thái hiện tại */ } }
       // Put the page back on the period the user had selected.
       try {
         if (pr.key.indexOf('custom:') === 0) await showCustom(from, to); else await showKey(pr.key);
